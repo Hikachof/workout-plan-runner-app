@@ -188,10 +188,10 @@
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
 }
 .spark { position: absolute; left: 50%; top: 50%; width: 10px; height: 10px; border-radius: 3px; background: var(--accent); opacity: 0; }
-.daily.celebrate .stamp-line { animation: strike-in 0.4s cubic-bezier(0.6, 0, 0.3, 1) both; transform-origin: left center; }
-.daily.celebrate .stamp-text { animation: stamp-slam 0.5s cubic-bezier(0.2, 1.5, 0.4, 1) 0.35s both; }
-.daily.celebrate .daily-row { animation: row-flash 0.5s ease 0.3s both; }
-.daily.celebrate .spark { animation: spark-fly 0.9s ease-out 0.45s both; }
+.daily.celebrate .stamp-line { animation: strike-in 0.4s cubic-bezier(0.6, 0, 0.3, 1) calc(0s - var(--el, 0s)) both; transform-origin: left center; }
+.daily.celebrate .stamp-text { animation: stamp-slam 0.5s cubic-bezier(0.2, 1.5, 0.4, 1) calc(0.35s - var(--el, 0s)) both; }
+.daily.celebrate .daily-row { animation: row-flash 0.5s ease calc(0.3s - var(--el, 0s)) both; }
+.daily.celebrate .spark { animation: spark-fly 0.9s ease-out calc(0.45s - var(--el, 0s)) both; }
 .daily.celebrate .s1 { --dx: -150px; --dy: -70px; }
 .daily.celebrate .s2 { --dx: 150px; --dy: -80px; }
 .daily.celebrate .s3 { --dx: -120px; --dy: 80px; transform: rotate(45deg); }

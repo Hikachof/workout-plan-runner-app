@@ -67,15 +67,29 @@ export function handleAction(app, action, el) {
         setTimeout(() => { ui.clearingDaily.delete(index); app.render(); }, CLEAR_MS);
         // 最後の 1 つを終えたときだけ、派手な「クリア！」を 1 回流す（描き直しのたびに流さない）
         if (session.dailyTasks.every((t) => t.completed)) {
-          ui.dailyCelebrate = true;
-          setTimeout(() => { ui.dailyCelebrate = false; }, 2200);
+          // 始めた時刻を覚えておく（途中で描き直しても、演出が頭からもう一度流れないように）
+          const startedAt = Date.now();
+          ui.dailyCelebrate = startedAt;
+          ui.dailyOpen = false;
+          // 演出が終わったら、日課の欄を 1 行にたたむ
+          setTimeout(() => {
+            if (ui.dailyCelebrate !== startedAt) return;
+            ui.dailyCelebrate = 0;
+            app.render();
+          }, 2200);
         }
       } else {
-        ui.dailyCelebrate = false;
+        ui.dailyCelebrate = 0;
       }
       app.save();
       return app.render();
     }
+    case "daily-open":
+      ui.dailyOpen = true;
+      return app.render();
+    case "daily-close":
+      ui.dailyOpen = false;
+      return app.render();
     case "how-to": {
       const task = (state.plan?.dailyTaskTemplate || []).find((t) => t.taskId === el.dataset.task);
       if (!task) return undefined;
@@ -203,7 +217,8 @@ function start(app, sessionPlanId) {
   ui.openExercises.clear();
   ui.clearingDaily.clear();
   ui.clearingExercise = null;
-  ui.dailyCelebrate = false;
+  ui.dailyCelebrate = 0;
+  ui.dailyOpen = false;
   app.save();
   app.updateWakeLock();
   app.go("today");

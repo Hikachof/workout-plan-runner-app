@@ -24,7 +24,8 @@ const app = {
     openExercises: new Set(),
     clearingExercise: null,
     clearingDaily: new Set(),
-    dailyCelebrate: false,
+    dailyCelebrate: 0, // 「日課クリア！」を始めた時刻（流していない時は 0）
+    dailyOpen: false, // 全部終わってたたんだ日課を、開いて見ているか
     logKey: null,
   },
   today: () => todayString(),

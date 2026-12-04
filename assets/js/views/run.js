@@ -29,9 +29,9 @@ export function renderRun(app) {
 
     ${allDone ? `<div class="banner good">${icons.check}<span>メインの種目はぜんぶ終わり！ 下の「終えて保存」で記録します。</span></div>` : ""}
 
-    ${session.exercises.map((exercise, ei) => renderExercise(app, exercise, ei, current)).join("")}
-
     ${renderDaily(session, ui, state.plan)}
+
+    ${session.exercises.map((exercise, ei) => renderExercise(app, exercise, ei, current)).join("")}
 
     <section class="card">
       <label class="field">
@@ -139,12 +139,25 @@ function renderDaily(session, ui, plan) {
   if (!tasks.length) return "";
   const doneCount = tasks.filter((t) => t.completed).length;
   const allDone = doneCount === tasks.length;
+  const celebrating = allDone && ui.dailyCelebrate > 0;
+  // 全部終わって演出も済んだら、1 行にたたむ（押すと開く）
+  if (allDone && !celebrating && !ui.dailyOpen) {
+    return `
+      <button class="ex-row done" data-action="daily-open" type="button">
+        <span class="mark on">${icons.check}</span>
+        <span class="ex-row-name">日課<small>ぜんぶ完了 · ${tasks.length} 個</small></span>
+        <span class="ex-row-act">開く</span>
+      </button>`;
+  }
+  // 演出は「始めてから何秒たったか」の続きから流す（描き直しで 2 回流れないように）
+  const elapsed = celebrating ? Math.max(0, (Date.now() - ui.dailyCelebrate) / 1000) : 0;
   // 終わった日課もその場に残し、横線を引く。全部そろったら欄ごと「クリア！」
   return `
-    <section class="daily ${allDone ? "all-clear" : ""} ${allDone && ui.dailyCelebrate ? "celebrate" : ""}">
+    <section class="daily ${allDone ? "all-clear" : ""} ${celebrating ? "celebrate" : ""}"${celebrating ? ` style="--el:${elapsed.toFixed(2)}s"` : ""}>
       <div class="section-head">
         <h2 class="section-title">日課</h2>
         <span class="muted small">${allDone ? "ぜんぶ完了 ✓" : `${doneCount} / ${tasks.length} 完了`}</span>
+        ${allDone && !celebrating ? `<button class="btn tiny" data-action="daily-close" type="button">閉じる</button>` : ""}
       </div>
       <div class="daily-list">
         ${tasks.map((raw, index) => {

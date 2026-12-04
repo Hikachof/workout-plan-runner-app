@@ -1,11 +1,13 @@
 // 休憩タイマー。「終わる時刻」で数えるので、画面を消して戻っても残りがずれない。
-// 音は前のアプリと同じ 4 種類（標準・低音・二連・T01）。
+// 音は 4 種類（標準・低音・二連・T01）。2026-12-04 に、聞こえやすいように大きく・高くした。
 
 const FILE_SOUNDS = { t01: "./assets/sounds/T01.mp3" };
+// スマホの小さいスピーカーでもよく聞こえるように、高めの音（2000Hz 前後）を角ばった波で大きく鳴らす
+const pips = (f, count, v) => Array.from({ length: count }, (_, i) => ({ f, at: i * 0.14, d: 0.09, v }));
 const PATTERNS = {
-  standard: [{ f: 880, at: 0, d: 0.25, v: 0.18 }],
-  low: [{ f: 440, at: 0, d: 0.32, v: 0.2 }],
-  double: [{ f: 880, at: 0, d: 0.13, v: 0.18 }, { f: 1175, at: 0.18, d: 0.13, v: 0.16 }],
+  standard: pips(2093, 4, 0.5), // 「ピピピピ」（キッチンタイマーの音）
+  low: [{ f: 988, at: 0, d: 0.22, v: 0.5 }, { f: 988, at: 0.3, d: 0.22, v: 0.5 }],
+  double: [{ f: 1568, at: 0, d: 0.16, v: 0.5 }, { f: 2093, at: 0.2, d: 0.3, v: 0.5 }],
 };
 export const TIMER_SOUNDS = [
   ["standard", "標準"],
@@ -120,11 +122,11 @@ export function createTimer({ state, save, onChange }) {
   function startAlarm() {
     stopAlarm();
     playOnce();
-    alarmId = setInterval(playOnce, FILE_SOUNDS[state.timerSound] ? 1100 : 760);
+    alarmId = setInterval(playOnce, FILE_SOUNDS[state.timerSound] ? 1100 : 1000);
     alarmStopId = setTimeout(() => {
       stopAlarm();
       onChange();
-    }, 10000);
+    }, 20000);
     onChange();
   }
 
@@ -185,10 +187,10 @@ export function createTimer({ state, save, onChange }) {
       const startAt = context.currentTime + tone.at;
       const osc = context.createOscillator();
       const gain = context.createGain();
-      osc.type = "sine";
+      osc.type = "square";
       osc.frequency.setValueAtTime(tone.f, startAt);
       gain.gain.setValueAtTime(0.0001, startAt);
-      gain.gain.exponentialRampToValueAtTime(tone.v, startAt + 0.025);
+      gain.gain.exponentialRampToValueAtTime(tone.v, startAt + 0.008);
       gain.gain.exponentialRampToValueAtTime(0.0001, Math.max(startAt + 0.03, startAt + tone.d - 0.01));
       osc.connect(gain).connect(context.destination);
       osc.start(startAt);
