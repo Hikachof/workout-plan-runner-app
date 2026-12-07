@@ -128,7 +128,7 @@ test("公開する計画：重さがすべて刻みに乗っていて、日付�
   }
   assert.deepEqual(currentPlan.dailyTaskTemplate.map((t) => t.taskId), [
     "daily-running", "daily-plank", "daily-abs", "daily-pushup",
-    "daily-deep-squat-hold", "daily-core-relax-breath", "daily-chinning", "daily-hanging-knee-up",
+    "daily-bulgarian-squat", "daily-chinning", "daily-hanging-knee-up",
   ]);
   assert.ok(currentPlan.dailyTaskTemplate.every((t) => t.memo));
 });
