@@ -39,6 +39,8 @@ function normalizeTimer(value, now) {
       total: Math.max(0, Number(t.total) || 0),
       label: t.label || "",
       kind: t.kind === "manual" ? "manual" : "rest",
+      taskId: t.taskId || "",
+      goal: Math.max(0, Number(t.goal) || 0),
     };
   }
   const remaining = Math.max(0, Number(value.timerRemaining || 0));

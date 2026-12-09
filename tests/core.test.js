@@ -132,3 +132,16 @@ test("公開する計画：重さがすべて刻みに乗っていて、日付�
   ]);
   assert.ok(currentPlan.dailyTaskTemplate.every((t) => t.memo));
 });
+
+test("プランク：2 分から始め、こなすごとに 1 秒ずつ伸びる", async () => {
+  const { plankSeconds, toggleDaily } = await import("../assets/js/session.js");
+  assert.equal(plankSeconds({ sessions: [] }), 120);
+  // 前の「100秒」の記録（秒数を残していない回）は数えない
+  assert.equal(plankSeconds({ sessions: [{ dailyTasks: [{ taskId: "daily-plank", completed: true }] }] }), 120);
+  const done = (s) => ({ dailyTasks: [{ taskId: "daily-plank", completed: true, seconds: s }] });
+  assert.equal(plankSeconds({ sessions: [done(120)] }), 121);
+  assert.equal(plankSeconds({ sessions: [done(121), done(120)] }), 122);
+  const session = { dailyTasks: [{ taskId: "daily-plank", completed: true, seconds: 121 }] };
+  toggleDaily(session, 0);
+  assert.equal(session.dailyTasks[0].seconds, undefined);
+});

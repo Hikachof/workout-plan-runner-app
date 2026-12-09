@@ -18,6 +18,7 @@ export const icons = {
   minus: stroke('<path d="M5 12h14"/>', 2.6),
   skip: stroke('<path d="M6 6l8 6-8 6zM18 6v12"/>', 2.2),
   sync: stroke('<path d="M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3M18 3v4h-4M6 21v-4h4"/>'),
+  timer: stroke('<circle cx="12" cy="13.5" r="7"/><path d="M12 13.5V10M10 3h4M12 3v3.5"/>', 2.2),
   down: stroke('<path d="M6 9l6 6 6-6"/>'),
   trophy: stroke('<path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 20h8"/>'),
   arrowUp: stroke('<path d="M12 19V5M6 11l6-6 6 6"/>', 2.6),

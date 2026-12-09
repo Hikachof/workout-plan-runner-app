@@ -12,7 +12,7 @@ import { renderRun } from "./views/run.js";
 import { renderPlan } from "./views/plan.js";
 import { renderLog } from "./views/log.js";
 import { renderSettings } from "./views/settings.js";
-import { handleAction, handleInput } from "./actions.js";
+import { finishTimedDaily, handleAction, handleInput } from "./actions.js";
 
 const state = loadState();
 let saveTimer = null;
@@ -48,7 +48,7 @@ const app = {
   updateWakeLock,
 };
 
-// タイマーが出た・消えたときは画面ごと描き直す（「タイマー」の欄を出し入れするため）
+// タイマーが出た・消えたときは画面ごと描き直す（プランクの行に「計測中」を出し入れするため）
 let timerWasVisible = false;
 app.timer = createTimer({
   state,
@@ -62,6 +62,7 @@ app.timer = createTimer({
       renderTimerDock();
     }
   },
+  onFinish: (taskId, seconds) => finishTimedDaily(app, taskId, seconds),
 });
 
 const VIEWS = {

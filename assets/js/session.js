@@ -15,6 +15,21 @@ const DISCREET_VIEW = {
   memo: "呼吸を止めず、お尻・太もも・腹筋を固めず、下腹部の奥を軽く引き上げる感覚で行う。毎回完全に緩める。痛み、違和感、力みが残る感じがあれば中止または負荷を下げる。",
 };
 
+// プランク：行を押すとタイマーが始まる。2 分から始め、1 回こなすごとに 1 秒ずつ伸ばす（2026-12-09 ユーザーの決め）
+export const PLANK_ID = "daily-plank";
+export const PLANK_START_SECONDS = 120;
+
+// 次にやる秒数 ＝ これまでにタイマーでこなした、いちばん長い秒数 ＋ 1（まだ無ければ 2 分）
+export function plankSeconds(history) {
+  let best = 0;
+  for (const session of history?.sessions || []) {
+    for (const task of session?.dailyTasks || []) {
+      if (task?.taskId === PLANK_ID && task.completed && Number(task.seconds) > 0) best = Math.max(best, Number(task.seconds));
+    }
+  }
+  return best ? best + 1 : PLANK_START_SECONDS;
+}
+
 export function displayDailyTask(task) {
   const id = task?.taskId || task?.name || "";
   if (id !== LEGACY_ID) return task;
@@ -145,6 +160,7 @@ export function reopenExercise(session, ei) {
 export function toggleDaily(session, index) {
   const task = session.dailyTasks[index];
   if (task) task.completed = !task.completed;
+  if (task && !task.completed) delete task.seconds;
   return Boolean(task?.completed);
 }
 

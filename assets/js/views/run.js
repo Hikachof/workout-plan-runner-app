@@ -3,9 +3,8 @@
 import { escapeHtml, formatDate, formatLongDate, todayString } from "../format.js";
 import { exerciseKey, lastPerformance } from "../history.js";
 import { hasWeight, formatKg, perHandWeight, holdInfo, snapWeight } from "../weights.js";
-import { currentSetRef, displayDailyTask, setProgress } from "../session.js";
+import { PLANK_ID, currentSetRef, displayDailyTask, plankSeconds, setProgress } from "../session.js";
 import { holdBadge, icons } from "../ui.js";
-import { renderTimerCard } from "./timerCard.js";
 
 export function renderRun(app) {
   const { state, ui } = app;
@@ -25,11 +24,9 @@ export function renderRun(app) {
       ${progress.total ? `<div class="progress" role="progressbar" aria-valuenow="${percent}" aria-valuemin="0" aria-valuemax="100"><i style="width:${percent}%"></i></div>` : ""}
     </header>
 
-    ${renderTimerCard(app)}
-
     ${allDone ? `<div class="banner good">${icons.check}<span>メインの種目はぜんぶ終わり！ 下の「終えて保存」で記録します。</span></div>` : ""}
 
-    ${renderDaily(session, ui, state.plan)}
+    ${renderDaily(app)}
 
     ${session.exercises.map((exercise, ei) => renderExercise(app, exercise, ei, current)).join("")}
 
@@ -133,7 +130,10 @@ function stepper(kind, ei, si, value, unit, mode) {
     </div>`;
 }
 
-function renderDaily(session, ui, plan) {
+function renderDaily(app) {
+  const { state, ui } = app;
+  const session = state.activeSession;
+  const plan = state.plan;
   const howTo = new Map((plan?.dailyTaskTemplate || []).map((t) => [t.taskId, t.memo]));
   const tasks = session.dailyTasks || [];
   if (!tasks.length) return "";
@@ -163,11 +163,18 @@ function renderDaily(session, ui, plan) {
         ${tasks.map((raw, index) => {
           const task = displayDailyTask(raw);
           const popping = ui.clearingDaily.has(index);
+          // プランク：終わる前は、押すとタイマーが始まる（鳴ったら自動で完了）
+          const plank = task.taskId === PLANK_ID;
+          const timing = plank && app.timer?.isVisible() && state.timer.taskId === PLANK_ID;
+          const action = plank && !task.completed ? "plank-start" : "daily-toggle";
+          const target = plank
+            ? (task.completed ? (task.seconds ? `${task.seconds}秒 こなした` : "") : `${plankSeconds(state.history)}秒 × 1回 ・ ${timing ? "計測中（下のタイマー）" : "押すとタイマー開始"}`)
+            : task.target;
           return `
           <div class="daily-item">
-            <button class="daily-row ${task.completed ? "on" : ""} ${popping ? "clearing" : ""}" data-action="daily-toggle" data-i="${index}" type="button" aria-pressed="${task.completed}">
-              <span class="box">${task.completed ? icons.check : ""}</span>
-              <span class="daily-text"><b>${escapeHtml(task.name)}</b>${task.target ? `<small>${escapeHtml(task.target)}</small>` : ""}</span>
+            <button class="daily-row ${task.completed ? "on" : ""} ${popping ? "clearing" : ""} ${timing ? "timing" : ""}" data-action="${action}" data-i="${index}" type="button" aria-pressed="${task.completed}">
+              <span class="box">${task.completed ? icons.check : plank ? icons.timer : ""}</span>
+              <span class="daily-text"><b>${escapeHtml(task.name)}</b>${target ? `<small>${escapeHtml(target)}</small>` : ""}</span>
               ${popping ? `<span class="clear-tag">クリア</span>` : ""}
             </button>
             ${howTo.get(task.taskId) ? `<button class="how-btn" data-action="how-to" data-task="${escapeHtml(task.taskId)}" type="button" aria-label="${escapeHtml(task.name)}のやり方">やり方</button>` : ""}

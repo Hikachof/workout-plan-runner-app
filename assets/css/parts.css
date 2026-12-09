@@ -80,6 +80,7 @@
 .daily { display: flex; flex-direction: column; gap: 8px; }
 .daily-row { width: 100%; display: flex; align-items: center; gap: 12px; padding: 11px 14px; border-radius: 15px; border: 1px solid var(--line); background: var(--card); text-align: left; position: relative; }
 .daily-row .box { width: 28px; height: 28px; flex: none; border-radius: 9px; border: 2px solid var(--line-2); display: grid; place-items: center; }
+.daily-row:not(.on) .box svg { color: var(--muted); }
 .daily-row .box svg { width: 17px; height: 17px; }
 .daily-row.on .box { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .daily-row.on .daily-text b { text-decoration: line-through; text-decoration-thickness: 2px; color: var(--muted); }
@@ -87,6 +88,7 @@
 .daily-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .daily-text b { font-size: 15px; font-weight: 800; }
 .daily-text small { font-size: 12px; color: var(--muted); line-height: 1.45; }
+.daily-row.timing { border-color: var(--accent); border-width: 2px; }
 .daily-row.clearing { border-color: var(--accent); animation: clear-pop 0.5s ease; }
 .clear-tag { font-size: 12px; font-weight: 900; color: var(--on-accent); background: var(--accent); padding: 3px 9px; border-radius: 999px; animation: badge-in 0.35s cubic-bezier(0.2, 1.4, 0.4, 1); }
 
@@ -168,10 +170,6 @@
 .how-target { font-size: 15px; font-weight: 800; color: var(--accent); }
 .how-to ol { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 8px; font-size: 15px; line-height: 1.6; }
 
-.timer-card { gap: 8px; padding: 12px 14px; }
-.timer-card-head { display: flex; justify-content: space-between; align-items: baseline; }
-.timer-presets { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
-.timer-presets .btn { padding: 0 4px; font-variant-numeric: tabular-nums; }
 .how-to > .btn { align-self: stretch; }
 
 /* 日課：終わった物もその場に残す。全部そろったら欄ごと線を引いて「日課クリア！」 */

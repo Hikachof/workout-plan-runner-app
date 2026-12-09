@@ -60,24 +60,16 @@ export function handleAction(app, action, el) {
     case "close-ex":
       ui.openExercises.delete(ei);
       return app.render();
+    case "plank-start": {
+      // 動いている（止めている）プランクのタイマーがあれば、一時停止・再開だけ
+      if (app.timer.isVisible() && state.timer.taskId === S.PLANK_ID) return app.timer.togglePause();
+      app.timer.start(S.plankSeconds(state.history), "プランク", "manual", S.PLANK_ID);
+      return app.render();
+    }
     case "daily-toggle": {
       const index = Number(el.dataset.i);
       if (S.toggleDaily(session, index)) {
-        ui.clearingDaily.add(index);
-        setTimeout(() => { ui.clearingDaily.delete(index); app.render(); }, CLEAR_MS);
-        // 最後の 1 つを終えたときだけ、派手な「クリア！」を 1 回流す（描き直しのたびに流さない）
-        if (session.dailyTasks.every((t) => t.completed)) {
-          // 始めた時刻を覚えておく（途中で描き直しても、演出が頭からもう一度流れないように）
-          const startedAt = Date.now();
-          ui.dailyCelebrate = startedAt;
-          ui.dailyOpen = false;
-          // 演出が終わったら、日課の欄を 1 行にたたむ
-          setTimeout(() => {
-            if (ui.dailyCelebrate !== startedAt) return;
-            ui.dailyCelebrate = 0;
-            app.render();
-          }, 2200);
-        }
+        celebrateDaily(app, index);
       } else {
         ui.dailyCelebrate = 0;
       }
@@ -197,6 +189,39 @@ export async function handleInput(app, el, kind) {
     default:
       return undefined;
   }
+}
+
+// 日課を 1 つ終えたときの演出。最後の 1 つなら、派手な「クリア！」を 1 回流す
+function celebrateDaily(app, index) {
+  const { state, ui } = app;
+  ui.clearingDaily.add(index);
+  setTimeout(() => { ui.clearingDaily.delete(index); app.render(); }, CLEAR_MS);
+  if (state.activeSession.dailyTasks.every((t) => t.completed)) {
+    // 始めた時刻を覚えておく（途中で描き直しても、演出が頭からもう一度流れないように）
+    const startedAt = Date.now();
+    ui.dailyCelebrate = startedAt;
+    ui.dailyOpen = false;
+    // 演出が終わったら、日課の欄を 1 行にたたむ
+    setTimeout(() => {
+      if (ui.dailyCelebrate !== startedAt) return;
+      ui.dailyCelebrate = 0;
+      app.render();
+    }, 2200);
+  }
+}
+
+// タイマーを数えきった日課（プランク）を完了にする。こなした秒数も残す（次はこれ＋1 秒）
+export function finishTimedDaily(app, taskId, seconds) {
+  const session = app.state.activeSession;
+  const index = (session?.dailyTasks || []).findIndex((t) => t.taskId === taskId);
+  if (index < 0) return;
+  const task = session.dailyTasks[index];
+  if (task.completed) return;
+  task.completed = true;
+  task.seconds = seconds;
+  celebrateDaily(app, index);
+  app.save();
+  app.render();
 }
 
 // 「100秒 × 1〜2セット」のような目標から秒数を取り出す（無ければ 0）

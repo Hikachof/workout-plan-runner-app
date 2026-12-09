@@ -16,7 +16,7 @@ export const TIMER_SOUNDS = [
   ["t01", "T01"],
 ];
 
-export function createTimer({ state, save, onChange }) {
+export function createTimer({ state, save, onChange, onFinish = () => {} }) {
   let tickId = null;
   let alarmId = null;
   let alarmStopId = null;
@@ -36,7 +36,8 @@ export function createTimer({ state, save, onChange }) {
   const isVisible = () => isRunning() || isAlarming() || isPaused();
 
   // kind: "rest"（セットのあとの休憩）/ "manual"（自分で始めたタイマー）
-  function start(seconds, label = "", kind = "rest") {
+  // taskId：日課のためのタイマー（プランク）なら、その日課。鳴ったら onFinish で完了にする
+  function start(seconds, label = "", kind = "rest", taskId = "") {
     stopAlarm();
     prime();
     t().endAt = Date.now() + seconds * 1000;
@@ -44,8 +45,19 @@ export function createTimer({ state, save, onChange }) {
     t().total = seconds;
     t().label = label;
     t().kind = kind;
+    t().taskId = taskId;
+    t().goal = seconds;
     save();
     loop();
+  }
+
+  // 最後まで数えきったとき（鳴らす前）
+  function finished() {
+    const taskId = t().taskId;
+    const goal = t().goal;
+    t().taskId = "";
+    save();
+    if (taskId) onFinish(taskId, goal);
   }
 
   function add(seconds) {
@@ -81,6 +93,8 @@ export function createTimer({ state, save, onChange }) {
     t().total = 0;
     t().label = "";
     t().kind = "rest";
+    t().taskId = "";
+    t().goal = 0;
     save();
     stopLoop();
     onChange();
@@ -96,6 +110,7 @@ export function createTimer({ state, save, onChange }) {
         t().endAt = null;
         t().pausedRemaining = 0;
         save();
+        finished();
         startAlarm();
       }
       onChange();
@@ -112,6 +127,7 @@ export function createTimer({ state, save, onChange }) {
     if (t().endAt && remaining() <= 0) {
       t().endAt = null;
       save();
+      finished();
       startAlarm();
       onChange();
       return;
