@@ -1,14 +1,15 @@
 // トレーニング中の画面
 
-import { escapeHtml, formatDate, formatLongDate, todayString } from "../format.js";
+import { escapeHtml, formatClock, formatDate, formatLongDate, localDateOf, todayString } from "../format.js";
 import { exerciseKey, lastPerformance } from "../history.js";
 import { hasWeight, formatKg, perHandWeight, holdInfo, snapWeight } from "../weights.js";
-import { PLANK_ID, currentSetRef, displayDailyTask, plankSeconds, setProgress } from "../session.js";
+import { PLANK_ID, currentSetRef, displayDailyTask, hasNewDaily, plankSeconds, setProgress } from "../session.js";
 import { holdBadge, icons } from "../ui.js";
 
 export function renderRun(app) {
   const { state, ui } = app;
   const session = state.activeSession;
+  if (session.executionMode === "daily_only") return renderDailyHome(app, session.dailyTasks);
   const progress = setProgress(session);
   const current = currentSetRef(session);
   const percent = progress.total ? Math.round((progress.done / progress.total) * 100) : 0;
@@ -130,12 +131,41 @@ function stepper(kind, ei, si, value, unit, mode) {
     </div>`;
 }
 
-function renderDaily(app) {
+// 日課の最初のタップでも行を動かさない。進行中は上のボタンが保存に変わる。
+export function renderDailyHome(app, tasks, showMain = false) {
+  const session = app.state.activeSession;
+  const date = session ? localDateOf(session.performedAt) : app.today();
+  const done = tasks.filter((t) => t.completed).length;
+  const canSave = session && hasNewDaily(session);
+  const empty = session && !canSave && !app.timer?.isVisible();
+  return `
+    <header class="page-head daily-head">
+      <div class="head-row">
+        <div>
+          <p class="eyebrow">${escapeHtml(formatLongDate(date))}</p>
+          <h1 class="title">${date === app.today() ? "今日の日課" : "日課の続き"}</h1>
+        </div>
+        ${empty ? `<button type="button" data-action="daily-back" class="btn">戻る</button>`
+          : session ? `<button type="button" data-action="finish" class="btn primary" ${canSave ? "" : "disabled"}>${icons.check}終えて保存</button>`
+          : showMain ? `<button type="button" class="btn" data-action="show-main">メインへ${icons.down}</button>` : ""}
+      </div>
+      <div class="daily-progress" aria-hidden="true">${tasks.map((t) => `<i class="${t.completed ? "on" : ""}"></i>`).join("")}</div>
+    </header>
+    ${renderDaily(app, tasks, true)}
+    ${session ? `
+      <label class="field">
+        <span class="field-label">メモ</span>
+        <textarea data-input="notes" rows="2">${escapeHtml(session.notes || "")}</textarea>
+      </label>
+      <button class="btn text danger-text" data-action="discard" type="button">保存せずにやめる</button>
+    ` : done ? `<button class="btn text" data-action="daily-repeat" type="button">もう一度日課をする</button>` : ""}
+  `;
+}
+
+function renderDaily(app, tasks = app.state.activeSession.dailyTasks || [], standalone = false) {
   const { state, ui } = app;
-  const session = state.activeSession;
   const plan = state.plan;
   const howTo = new Map((plan?.dailyTaskTemplate || []).map((t) => [t.taskId, t.memo]));
-  const tasks = session.dailyTasks || [];
   if (!tasks.length) return "";
   const doneCount = tasks.filter((t) => t.completed).length;
   const allDone = doneCount === tasks.length;
@@ -155,7 +185,7 @@ function renderDaily(app) {
   return `
     <section class="daily ${allDone ? "all-clear" : ""} ${celebrating ? "celebrate" : ""}"${celebrating ? ` style="--el:${elapsed.toFixed(2)}s"` : ""}>
       <div class="section-head">
-        <h2 class="section-title">日課</h2>
+        <h2 class="section-title">${standalone ? (allDone ? "日課" : "できたらタップ") : "日課"}</h2>
         <span class="muted small">${allDone ? "ぜんぶ完了 ✓" : `${doneCount} / ${tasks.length} 完了`}</span>
         ${allDone && !celebrating ? `<button class="btn tiny" data-action="daily-close" type="button">閉じる</button>` : ""}
       </div>
@@ -167,12 +197,12 @@ function renderDaily(app) {
           const plank = task.taskId === PLANK_ID;
           const timing = plank && app.timer?.isVisible() && state.timer.taskId === PLANK_ID;
           const action = plank && !task.completed ? "plank-start" : "daily-toggle";
-          const target = plank
-            ? (task.completed ? (task.seconds ? `${task.seconds}秒 こなした` : "") : `${plankSeconds(state.history)}秒 × 1回 ・ ${timing ? "計測中（下のタイマー）" : "押すとタイマー開始"}`)
+          const target = task.saved ? (plank && task.seconds ? `${formatClock(task.seconds)} ・ 保存済み` : "保存済み") : plank
+            ? (task.completed ? (task.seconds ? `${task.seconds}秒 こなした` : "") : `${formatClock(plankSeconds(state.history))} ・ ${timing ? (app.timer.isPaused() ? "タップで再開" : "計測中") : "タップで開始"}`)
             : task.target;
           return `
           <div class="daily-item">
-            <button class="daily-row ${task.completed ? "on" : ""} ${popping ? "clearing" : ""} ${timing ? "timing" : ""}" data-action="${action}" data-i="${index}" type="button" aria-pressed="${task.completed}">
+            <button class="daily-row ${task.completed ? "on" : ""} ${popping ? "clearing" : ""} ${timing ? "timing" : ""}" data-action="${action}" data-task="${escapeHtml(task.taskId)}" data-i="${index}" type="button" aria-pressed="${task.completed}" ${task.saved ? "disabled" : ""}>
               <span class="box">${task.completed ? icons.check : plank ? icons.timer : ""}</span>
               <span class="daily-text"><b>${escapeHtml(task.name)}</b>${target ? `<small>${escapeHtml(target)}</small>` : ""}</span>
               ${popping ? `<span class="clear-tag">クリア</span>` : ""}

@@ -1,17 +1,18 @@
 // 「今日」の画面（トレーニングを始める前）
 
 import { escapeHtml, formatDate, formatDuration, formatLongDate } from "../format.js";
-import { canStartSession, findTodaySession, hasDailyTasks, planEndDate, planStatus, suggestNextSession } from "../plan.js";
+import { canStartSession, findTodaySession, hasDailyTasks, planStatus, suggestNextSession } from "../plan.js";
+import { dailyChecklist } from "../session.js";
 import { exerciseKey, isExerciseDone, lastPerformance, recordsOnDate } from "../history.js";
 import { emptyState, holdBadge, icons } from "../ui.js";
-import { lastText, targetText } from "./run.js";
+import { lastText, renderDailyHome, targetText } from "./run.js";
 
 export function renderToday(app) {
   const { state } = app;
   const today = app.today();
   const plan = state.plan;
   const status = planStatus(plan, today);
-  const doneToday = recordsOnDate(state.history, today);
+  const doneToday = recordsOnDate(state.history, today).filter((record) => record.executionMode !== "daily_only");
 
   const head = `
     <header class="page-head">
@@ -26,17 +27,12 @@ export function renderToday(app) {
 
   const todaySession = status === "active" ? findTodaySession(plan, today) : null;
   const session = todaySession && canStartSession(plan, todaySession) ? todaySession : suggestNextSession(plan, state.history);
-  const parts = [head];
+  const tasks = dailyChecklist(state, today);
+  const parts = [tasks.length ? renderDailyHome(app, tasks, Boolean(session)) : head];
 
   if (doneToday.length) parts.push(renderDoneToday(doneToday));
 
-  if (status === "ended") {
-    parts.push(`
-      <div class="banner warn">
-        ${icons.plan}
-        <span><b>計画は ${escapeHtml(formatDate(planEndDate(plan)))} で終わりました。</b><br>新しい計画は PC で作ります。それまでは、前の計画の続きをやれます。</span>
-      </div>`);
-  } else if (status === "before") {
+  if (status === "before") {
     parts.push(`<div class="banner">${icons.plan}<span>次の計画は ${escapeHtml(formatDate(plan.startDate))} から始まります。</span></div>`);
   } else if (todaySession?.isRestDay && !hasDailyTasks(plan, todaySession)) {
     parts.push(`<div class="banner">${icons.plan}<span>今日は休みの日です。</span></div>`);
@@ -44,9 +40,9 @@ export function renderToday(app) {
 
   if (session) {
     const label = todaySession && session === todaySession
-      ? (doneToday.length ? "もう一度やる" : "始める")
+      ? (doneToday.some((s) => s.sessionPlanId === session.sessionPlanId) ? "もう一度やる" : "メインを始める")
       : "この日を始める";
-    const caption = todaySession && session === todaySession ? "今日のメニュー" : status === "before" ? "次の計画の最初の日" : "前回の続き";
+    const caption = todaySession && session === todaySession ? "今日のメニュー" : status === "before" ? "次の計画の最初の日" : "前の計画の続き";
     parts.push(renderSessionPreview(app, session, caption, label));
   }
 

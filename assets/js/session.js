@@ -1,8 +1,8 @@
 // トレーニング中の回の操作（画面に依らない）。記録の形は前のアプリと同じ。
 
-import { compactNowString, nowString } from "./format.js";
+import { compactNowString, nowString, todayString } from "./format.js";
 import { createRunExercise, findSession, hasDailyTasks } from "./plan.js";
-import { isExerciseDone } from "./history.js";
+import { isExerciseDone, recordsOnDate } from "./history.js";
 import { hasWeight, snapWeight, stepWeight } from "./weights.js";
 
 // 日課の名前を、人に見られても気にならない言い方で出す（前のアプリと同じ置き換え）
@@ -36,12 +36,44 @@ export function displayDailyTask(task) {
   return { ...task, ...DISCREET_VIEW, completed: task?.completed, sets: task?.sets, memo: task?.memo || DISCREET_VIEW.memo };
 }
 
+function newDailyTask(task) {
+  const view = displayDailyTask(task);
+  return { taskId: view.taskId, name: view.name, target: view.target || "", completed: false, sets: [], memo: "" };
+}
+
+// 同じ日のメインに含まれる日課も集計する。既に保存した分は表示だけに使う。
+export function dailyChecklist(state, date) {
+  const done = new Map();
+  for (const record of recordsOnDate(state.history, date)) {
+    for (const task of record.dailyTasks || []) {
+      if (task.completed && !done.has(task.taskId)) done.set(task.taskId, task);
+    }
+  }
+  return (state.plan?.dailyTaskTemplate || []).map((task) => {
+    const row = newDailyTask(task);
+    const saved = done.get(row.taskId);
+    return saved ? { ...row, completed: true, saved: true, seconds: saved.seconds } : row;
+  });
+}
+
+export function hasNewDaily(session) {
+  return session.dailyTasks.some((task) => task.completed && !task.saved);
+}
+
+export function startDailySession(state, date = todayString(), repeat = false) {
+  if (state.activeSession) return null;
+  const daily = repeat ? (state.plan?.dailyTaskTemplate || []).map(newDailyTask) : dailyChecklist(state, date);
+  if (!daily.length) return null;
+  return begin(state, { sessionPlanId: `daily-${date}`, dayNumber: "", dayName: "日課" }, "daily_only", daily, []);
+}
+
 export function startSession(state, sessionPlanId, mode = "as_planned") {
+  if (state.activeSession) return null;
   const plan = state.plan;
   const sessionPlan = findSession(plan, sessionPlanId);
   if (!sessionPlan) return null;
   const dumbbell = state.settings.dumbbell;
-  const daily = hasDailyTasks(plan, sessionPlan) ? plan.dailyTaskTemplate || [] : [];
+  const daily = hasDailyTasks(plan, sessionPlan) ? dailyChecklist(state, todayString()) : [];
   const exercises = (sessionPlan.isRestDay ? [] : sessionPlan.exercises || []).map((exercise) => {
     const run = createRunExercise(exercise);
     // 計画の重さが刻みから外れていたら（例：合計 62.5kg）、いちばん近い刻みに合わせる
@@ -50,10 +82,18 @@ export function startSession(state, sessionPlanId, mode = "as_planned") {
     }
     return run;
   });
+  return begin(state, sessionPlan, mode, daily, exercises);
+}
+
+function begin(state, sessionPlan, mode, dailyTasks, exercises) {
   const now = new Date();
+  // 同じ秒に別の回を保存しても、記録の統合で片方が消えないようにする。
+  const baseId = `session-${compactNowString(now)}`;
+  let sessionId = baseId;
+  for (let n = 2; state.history.sessions.some((s) => s.sessionId === sessionId); n += 1) sessionId = `${baseId}-${n}`;
   state.activeSession = {
-    sessionId: `session-${compactNowString(now)}`,
-    planId: plan.planId,
+    sessionId,
+    planId: state.plan.planId,
     sessionPlanId: sessionPlan.sessionPlanId,
     performedAt: now.toISOString(),
     dayNumber: sessionPlan.dayNumber,
@@ -61,10 +101,7 @@ export function startSession(state, sessionPlanId, mode = "as_planned") {
     executionMode: mode,
     durationSeconds: 0,
     fatigue: null,
-    dailyTasks: daily.map((task) => {
-      const view = displayDailyTask(task);
-      return { taskId: view.taskId, name: view.name, target: view.target || "", completed: false, sets: [], memo: "" };
-    }),
+    dailyTasks,
     exercises,
     addedExercises: [],
     skippedExerciseIds: [],
@@ -159,6 +196,7 @@ export function reopenExercise(session, ei) {
 
 export function toggleDaily(session, index) {
   const task = session.dailyTasks[index];
+  if (task?.saved) return false;
   if (task) task.completed = !task.completed;
   if (task && !task.completed) delete task.seconds;
   return Boolean(task?.completed);
@@ -168,9 +206,10 @@ export function toggleDaily(session, index) {
 export function finishSession(state) {
   const session = state.activeSession;
   if (!session) return null;
+  if (session.executionMode === "daily_only" && !hasNewDaily(session)) return null;
   const started = new Date(state.activeStartedAt || session.performedAt).getTime();
   session.durationSeconds = Number.isFinite(started) ? Math.max(0, Math.round((Date.now() - started) / 1000)) : 0;
-  session.dailyTasks = (session.dailyTasks || []).map((task) => {
+  session.dailyTasks = (session.dailyTasks || []).filter((task) => !task.saved).map((task) => {
     const view = displayDailyTask(task);
     return { ...task, taskId: view.taskId, name: view.name, target: view.target || "" };
   });

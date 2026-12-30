@@ -14,7 +14,16 @@ export function handleAction(app, action, el) {
   const { state, ui } = app;
   const ei = Number(el.dataset.ei);
   const si = Number(el.dataset.si);
-  const session = state.activeSession;
+  let session = state.activeSession;
+
+  // 「今日」の1回目のタップで日課だけの回を作り、同じ操作でチェック・計測まで進む。
+  if (!session && (action === "daily-toggle" || action === "plank-start")) {
+    const task = S.dailyChecklist(state, app.today())[Number(el.dataset.i)];
+    if (!task || task.saved || task.taskId !== el.dataset.task) return app.render();
+    session = S.startDailySession(state, app.today());
+    if (!session) return;
+    prepareRun(app);
+  }
 
   switch (action) {
     case "go":
@@ -23,6 +32,16 @@ export function handleAction(app, action, el) {
       return app.refreshPlan({ silent: false });
     case "start":
       return start(app, el.dataset.id);
+    case "show-main":
+      return document.querySelector(".session-preview")?.scrollIntoView({ block: "start" });
+    case "daily-repeat":
+      if (!S.startDailySession(state, app.today(), true)) return;
+      prepareRun(app);
+      return app.go("today");
+    case "daily-back":
+      if (session?.executionMode !== "daily_only" || S.hasNewDaily(session) || app.timer.isVisible()) return;
+      if (session.notes && !confirm("メモを保存せずに戻りますか？")) return;
+      return discard(app);
 
     case "set-toggle": {
       const result = S.toggleSet(session, ei, si);
@@ -62,7 +81,10 @@ export function handleAction(app, action, el) {
       return app.render();
     case "plank-start": {
       // 動いている（止めている）プランクのタイマーがあれば、一時停止・再開だけ
-      if (app.timer.isVisible() && state.timer.taskId === S.PLANK_ID) return app.timer.togglePause();
+      if (app.timer.isVisible() && state.timer.taskId === S.PLANK_ID) {
+        app.timer.togglePause();
+        return app.render();
+      }
       app.timer.start(S.plankSeconds(state.history), "プランク", "manual", S.PLANK_ID);
       return app.render();
     }
@@ -98,11 +120,7 @@ export function handleAction(app, action, el) {
       return finish(app);
     case "discard":
       if (!confirm("この回の記録を保存せずにやめますか？")) return;
-      S.discardSession(state);
-      app.timer.dismiss();
-      app.save();
-      app.updateWakeLock();
-      return app.render();
+      return discard(app);
 
     case "timer-start": {
       closeSheet();
@@ -112,7 +130,9 @@ export function handleAction(app, action, el) {
       return app.render();
     }
     case "timer-toggle":
-      return app.timer.togglePause();
+      app.timer.togglePause();
+      if (state.timer.taskId === S.PLANK_ID) app.render();
+      return;
     case "timer-add":
       return app.timer.add(30);
     case "timer-dismiss":
@@ -232,13 +252,19 @@ function secondsIn(text) {
 }
 
 function start(app, sessionPlanId) {
-  const { state, ui } = app;
+  const { state } = app;
   if (state.activeSession) {
     toast("トレーニング中です。先に「終えて保存」してください。");
     return app.go("today");
   }
   if (!findSession(state.plan, sessionPlanId)) return toast("その日が計画に見つかりません。");
   S.startSession(state, sessionPlanId);
+  prepareRun(app);
+  app.go("today");
+}
+
+function prepareRun(app) {
+  const { ui } = app;
   ui.openExercises.clear();
   ui.clearingDaily.clear();
   ui.clearingExercise = null;
@@ -246,7 +272,6 @@ function start(app, sessionPlanId) {
   ui.dailyOpen = false;
   app.save();
   app.updateWakeLock();
-  app.go("today");
 }
 
 function clearExercise(app, ei) {
@@ -257,17 +282,34 @@ function clearExercise(app, ei) {
   }, CLEAR_MS);
 }
 
+function discard(app) {
+  S.discardSession(app.state);
+  app.ui.dailyCelebrate = 0;
+  app.ui.dailyOpen = false;
+  app.ui.clearingDaily.clear();
+  app.timer.dismiss();
+  app.save();
+  app.updateWakeLock();
+  app.go("today");
+}
+
 function finish(app) {
   const { state } = app;
   const session = state.activeSession;
+  if (!session || (session.executionMode === "daily_only" && !S.hasNewDaily(session))) return;
+  if (session.executionMode === "daily_only" && state.timer.taskId === S.PLANK_ID && !confirm("プランクは計測中です。計測をやめて、完了した日課だけ保存しますか？")) return;
   const progress = S.setProgress(session);
   if (progress.done < progress.total && !confirm(`まだ ${progress.total - progress.done} セット残っています。ここまでを保存して終わりますか？`)) return;
   const saved = S.finishSession(state);
+  app.ui.dailyCelebrate = 0;
+  app.ui.dailyOpen = false;
+  app.ui.clearingDaily.clear();
   app.timer.dismiss();
   app.ui.openExercises.clear();
   app.save();
   app.updateWakeLock();
   app.render();
+  window.scrollTo({ top: 0 });
   openSheet(summaryHtml(state, saved));
   if (state.githubSync.auto && state.githubSync.token) sync(app, { silent: true });
 }
@@ -276,6 +318,16 @@ function summaryHtml(state, saved) {
   const highlights = sessionHighlights(state.history, saved);
   const progress = S.setProgress(saved);
   const dailyDone = (saved.dailyTasks || []).filter((t) => t.completed).length;
+  if (saved.executionMode === "daily_only") {
+    return `
+      <div class="summary">
+        <div class="summary-burst">${icons.check}</div>
+        <h2 class="summary-title">日課を${dailyDone}つ保存しました</h2>
+        <p>${saved.dailyTasks.filter((t) => t.completed).map((t) => escapeHtml(t.name)).join("・")}</p>
+        ${saved.dailyTasks.some((t) => t.taskId === S.PLANK_ID && t.completed) ? `<p>次のプランクは${S.plankSeconds(state.history)}秒</p>` : ""}
+        <button class="btn primary big" data-action="sheet-close" type="button">閉じる</button>
+      </div>`;
+  }
   const praise = highlights.some((h) => h.kind === "pb") ? "自己ベスト更新！" : highlights.length ? "前回より重く！" : progress.done ? "おつかれさま！" : "記録しました";
   return `
     <div class="summary">

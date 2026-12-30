@@ -1,4 +1,4 @@
-const CACHE_NAME = "workout-plan-runner-v36";
+const CACHE_NAME = "workout-plan-runner-v37";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -38,7 +38,7 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys().then((keys) => Promise.all(
-      keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key))
+      keys.filter((key) => /^workout-plan-runner-v\d+$/.test(key) && key !== CACHE_NAME).map((key) => caches.delete(key))
     ))
   );
   self.clients.claim();

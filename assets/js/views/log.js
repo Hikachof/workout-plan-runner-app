@@ -1,6 +1,6 @@
 // 「記録」の画面：種目ごとの伸びと、これまでの日
 
-import { escapeHtml, formatDate, formatDuration, localDateOf } from "../format.js";
+import { escapeHtml, formatClock, formatDate, formatDuration, localDateOf } from "../format.js";
 import { countSessionsInMonth, exerciseCatalog, exerciseSeries, isExerciseDone } from "../history.js";
 import { formatKg, hasWeight, holdInfo, round2 } from "../weights.js";
 import { emptyState, icons } from "../ui.js";
@@ -10,7 +10,8 @@ export function renderLog(app) {
   const { state, ui } = app;
   const head = `<header class="page-head"><p class="eyebrow">記録</p><h1 class="title">伸びを見る</h1></header>`;
   const catalog = exerciseCatalog(state.history);
-  if (!catalog.length) return head + emptyState("まだ記録がありません", "トレーニングを保存すると、ここに伸びが出ます。");
+  if (!state.history.sessions.length) return head + emptyState("まだ記録がありません", "トレーニングを保存すると、ここに伸びが出ます。");
+  if (!catalog.length) return head + renderRecords(state.history);
 
   const selected = catalog.find((c) => c.key === ui.logKey) || catalog[0];
   const series = exerciseSeries(state.history, selected.key).filter((item) => item.weightType === selected.weightType);
@@ -45,12 +46,23 @@ export function renderLog(app) {
       </div>
     </section>
 
+    ${renderRecords(state.history)}
+  `;
+}
+
+function renderRecords(history) {
+  return `
     <section>
-      <div class="section-head"><h2 class="section-title">これまでの日</h2><span class="muted small">${state.history.sessions.length} 回</span></div>
+      <div class="section-head"><h2 class="section-title">これまでの日</h2><span class="muted small">${history.sessions.length} 回</span></div>
       <div class="card list">
-        ${state.history.sessions.slice(0, 20).map((s) => {
+        ${history.sessions.slice(0, 20).map((s) => {
           const ex = s.exercises || [];
           const daily = s.dailyTasks || [];
+          if (s.executionMode === "daily_only") {
+            const names = daily.filter((t) => t.completed).map((t) => t.name + (t.seconds ? ` ${formatClock(t.seconds)}` : ""));
+            return `<div class="list-row"><div><b>${escapeHtml(formatDate(localDateOf(s.performedAt)))} 日課</b>
+              <p class="muted small">${escapeHtml(names.join("・"))}</p></div><span class="pill">${names.length} 種目</span></div>`;
+          }
           return `<div class="list-row"><span>${escapeHtml(formatDate(localDateOf(s.performedAt)))} ${escapeHtml(s.dayName || "")}</span><span class="muted small">${escapeHtml([
             ex.length ? `種目 ${ex.filter(isExerciseDone).length}/${ex.length}` : "",
             daily.length ? `日課 ${daily.filter((t) => t.completed).length}/${daily.length}` : "",

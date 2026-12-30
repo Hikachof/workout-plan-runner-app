@@ -19,6 +19,14 @@
 .mark.on { background: var(--accent); border: 0; color: var(--on-accent); }
 
 /* 今日の画面 */
+.daily-head { gap: 14px; position: sticky; top: 0; z-index: 3; background: var(--bg); padding: calc(var(--safe-top) + 16px) 0 10px; margin: calc(-18px - var(--safe-top)) 0 -10px; }
+.daily-head .title { font-size: clamp(24px, 7vw, 30px); margin-top: 4px; }
+.daily-head .btn { padding: 0 12px; white-space: nowrap; }
+.daily-progress { display: flex; gap: 5px; }
+.daily-progress i { flex: 1; height: 5px; border-radius: 3px; background: var(--line-2); }
+.daily-progress .on { background: var(--accent); }
+.daily-row.on:disabled .daily-text small { text-decoration: none; }
+.session-preview { scroll-margin-top: calc(var(--safe-top) + 112px); }
 .session-preview { gap: 12px; }
 .preview-title { font-size: 26px; font-weight: 900; }
 .preview-title.small-title { font-size: 18px; }

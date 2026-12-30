@@ -73,7 +73,7 @@ export function suggestNextSession(plan, history) {
   const sessions = (plan?.sessions || []).filter((s) => canStartSession(plan, s) && !s.isRestDay);
   if (!sessions.length) return null;
   const done = (history?.sessions || [])
-    .filter((record) => record.planId === plan.planId)
+    .filter((record) => record.planId === plan.planId && record.executionMode !== "daily_only")
     .sort((a, b) => timeValue(b.performedAt) - timeValue(a.performedAt));
   if (!done.length) return sessions[0];
   const lastIndex = sessions.findIndex((s) => s.sessionPlanId === done[0].sessionPlanId);
